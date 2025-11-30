@@ -1,0 +1,15 @@
+package net.citizensnpcs.npc;
+
+import net.citizensnpcs.api.npc.NPC;
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+
+public interface EntityController {
+   Entity getBukkitEntity();
+
+   void remove();
+
+   void setEntity(Entity var1);
+
+   void spawn(Location var1, NPC var2);
+}

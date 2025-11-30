@@ -1,0 +1,212 @@
+package net.citizensnpcs;
+
+import com.google.common.collect.Lists;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.util.DataKey;
+import net.citizensnpcs.api.util.Messaging;
+import net.citizensnpcs.api.util.Storage;
+import net.citizensnpcs.api.util.YamlStorage;
+
+public class Settings {
+   private final Storage config;
+   private final DataKey root;
+
+   public Settings(File folder) {
+      this.config = new YamlStorage(new File(folder, "config.yml"), "Citizens Configuration");
+      this.root = this.config.getKey("");
+      this.config.load();
+
+      for (Settings.Setting setting : Settings.Setting.values()) {
+         if (!this.root.keyExists(setting.path)) {
+            setting.setAtKey(this.root);
+         } else {
+            setting.loadFromKey(this.root);
+         }
+      }
+
+      this.updateMessagingSettings();
+      this.save();
+   }
+
+   public void reload() {
+      this.config.load();
+
+      for (Settings.Setting setting : Settings.Setting.values()) {
+         if (this.root.keyExists(setting.path)) {
+            setting.loadFromKey(this.root);
+         }
+      }
+
+      this.updateMessagingSettings();
+      this.save();
+   }
+
+   public void save() {
+      this.config.save();
+   }
+
+   private void updateMessagingSettings() {
+      File file = null;
+      if (!Settings.Setting.DEBUG_FILE.asString().isEmpty()) {
+         file = new File(CitizensAPI.getPlugin().getDataFolder(), Settings.Setting.DEBUG_FILE.asString());
+      }
+
+      Messaging.configure(
+         file,
+         Settings.Setting.DEBUG_MODE.asBoolean(),
+         Settings.Setting.MESSAGE_COLOUR.asString(),
+         Settings.Setting.HIGHLIGHT_COLOUR.asString(),
+         Settings.Setting.ERROR_COLOUR.asString()
+      );
+   }
+
+   public static enum Setting {
+      ALWAYS_USE_NAME_HOLOGRAM("npc.always-use-name-holograms", false),
+      ASTAR_ITERATIONS_PER_TICK("npc.pathfinding.new-finder.iterations-per-tick", 5000),
+      AUTH_SERVER_URL("general.authlib.profile-url", "https://sessionserver.mojang.com/session/minecraft/profile/"),
+      CHAT_BYSTANDERS_HEAR_TARGETED_CHAT("npc.chat.options.bystanders-hear-targeted-chat", true),
+      CHAT_FORMAT("npc.chat.format.no-targets", "[<npc>]: <text>"),
+      CHAT_FORMAT_TO_BYSTANDERS("npc.chat.format.with-target-to-bystanders", "[<npc>] -> [<target>]: <text>"),
+      CHAT_FORMAT_TO_TARGET("npc.chat.format.to-target", "[<npc>] -> You: <text>"),
+      CHAT_FORMAT_WITH_TARGETS_TO_BYSTANDERS("npc.chat.format.with-targets-to-bystanders", "[<npc>] -> [<targets>]: <text>"),
+      CHAT_MAX_NUMBER_OF_TARGETS("npc.chat.options.max-number-of-targets-to-show", 2),
+      CHAT_MULTIPLE_TARGETS_FORMAT("npc.chat.options.multiple-targets-format", "<target>|, <target>| & <target>| & others"),
+      CHAT_RANGE("npc.chat.options.range", 5),
+      CHECK_MINECRAFT_VERSION("advanced.check-minecraft-version", true),
+      CONTROLLABLE_GROUND_DIRECTION_MODIFIER("npc.controllable.ground-direction-modifier", 1.0),
+      DEBUG_CHUNK_LOADS("general.debug-chunk-loads", false),
+      DEBUG_FILE("general.debug-file", ""),
+      DEBUG_MODE("general.debug-mode", false),
+      DEBUG_PATHFINDING("general.debug-pathfinding", false),
+      DEFAULT_CACHE_WAYPOINT_PATHS("npc.default.waypoints.cache-paths", false),
+      DEFAULT_DISTANCE_MARGIN("npc.pathfinding.default-distance-margin", 2),
+      DEFAULT_LOOK_CLOSE("npc.default.look-close.enabled", false),
+      DEFAULT_LOOK_CLOSE_RANGE("npc.default.look-close.range", 5),
+      DEFAULT_NPC_HOLOGRAM_LINE_HEIGHT("npc.hologram.default-line-height", 0.4),
+      DEFAULT_NPC_LIMIT("npc.limits.default-limit", 10),
+      DEFAULT_PATH_DISTANCE_MARGIN("npc.pathfinding.default-path-distance-margin", 1),
+      DEFAULT_PATHFINDER_UPDATE_PATH_RATE("npc.pathfinding.update-path-rate", 20),
+      DEFAULT_PATHFINDING_RANGE("npc.default.pathfinding.range", 25.0F),
+      DEFAULT_RANDOM_LOOK_CLOSE("npc.default.look-close.random-look-enabled", false),
+      DEFAULT_RANDOM_LOOK_DELAY("npc.default.look-close.random-look-delay", 60),
+      DEFAULT_RANDOM_TALKER("npc.default.random-talker", true),
+      DEFAULT_REALISTIC_LOOKING("npc.default.realistic-looking", false),
+      DEFAULT_STATIONARY_TICKS("npc.default.stationary-ticks", -1),
+      DEFAULT_STRAIGHT_LINE_TARGETING_DISTANCE("npc.pathfinding.straight-line-targeting-distance", 5),
+      DEFAULT_TALK_CLOSE("npc.default.talk-close.enabled", false),
+      DEFAULT_TALK_CLOSE_RANGE("npc.default.talk-close.range", 5),
+      DEFAULT_TEXT("npc.default.text.0", "Hi, I'm <npc>!") {
+         @Override
+         public void loadFromKey(DataKey root) {
+            List<String> list = new ArrayList<>();
+
+            for (DataKey key : root.getRelative("npc.default.text").getSubKeys()) {
+               list.add(key.getString(""));
+            }
+
+            this.value = list;
+         }
+      },
+      DISABLE_LOOKCLOSE_WHILE_NAVIGATING("npc.default.look-close.disable-while-navigating", true),
+      DISABLE_MC_NAVIGATION_FALLBACK("npc.pathfinding.disable-mc-fallback-navigation", true),
+      DISABLE_TABLIST("npc.tablist.disable", true),
+      ERROR_COLOUR("general.color-scheme.message-error", "<c>"),
+      FOLLOW_ACROSS_WORLDS("npc.follow.teleport-across-worlds", true),
+      HIGHLIGHT_COLOUR("general.color-scheme.message-highlight", "<e>"),
+      INITIAL_PLAYER_JOIN_SKIN_PACKET_DELAY_TICKS("npc.skins.player-join-update-delay-ticks", 60),
+      KEEP_CHUNKS_LOADED("npc.chunks.always-keep-loaded", false),
+      LOCALE("general.translation.locale", ""),
+      MAX_CONTROLLABLE_GROUND_SPEED("npc.controllable.max-ground-speed", 0.5),
+      MAX_NPC_LIMIT_CHECKS("npc.limits.max-permission-checks", 100),
+      MAX_NPC_SKIN_RETRIES("npc.skins.max-retries", -1),
+      MAX_PACKET_ENTRIES("npc.limits.max-packet-entries", 15),
+      MAX_SPEED("npc.limits.max-speed", 100),
+      MAX_TEXT_RANGE("npc.chat.options.max-text-range", 500),
+      MAXIMUM_ASTAR_ITERATIONS("npc.pathfinding.maximum-new-pathfinder-iterations", 10000),
+      MC_NAVIGATION_MAX_FALL_DISTANCE("npc.pathfinding.minecraft.max-fall-distance", 3),
+      MESSAGE_COLOUR("general.color-scheme.message", "<a>"),
+      NEW_PATHFINDER_CHECK_BOUNDING_BOXES("npc.pathfinding.new-finder.check-bounding-boxes", false),
+      NEW_PATHFINDER_OPENS_DOORS("npc.pathfinding.new-finder.open-doors", false),
+      NPC_ATTACK_DISTANCE("npc.pathfinding.attack-range", 3.0625),
+      NPC_COMMAND_MAXIMUM_TIMES_USED_MESSAGE("npc.commands.error-messages.maximum-times-used", "You have reached the maximum number of uses ({0})."),
+      NPC_COMMAND_MISSING_ITEM_MESSAGE("npc.commands.error-messages.missing-item", "Missing {1} {0}"),
+      NPC_COMMAND_NO_PERMISSION_MESSAGE("npc.commands.error-messages.no-permission", "You don't have permission to do that."),
+      NPC_COMMAND_NOT_ENOUGH_MONEY_MESSAGE("npc.commands.error-messages.not-enough-money", "You need at least ${0}."),
+      NPC_COMMAND_ON_COOLDOWN_MESSAGE("npc.commands.error-messages.on-cooldown", "Please wait {0} more seconds."),
+      NPC_COMMAND_ON_GLOBAL_COOLDOWN_MESSAGE("npc.commands.error-messages.on-global-cooldown", "Please wait {0} more seconds."),
+      NPC_COST("economy.npc.cost", 100.0),
+      NPC_SKIN_RETRY_DELAY("npc.skins.retry-delay", 120),
+      NPC_SKIN_ROTATION_UPDATE_DEGREES("npc.skins.rotation-update-degrees", 90.0F),
+      NPC_SKIN_USE_LATEST("npc.skins.use-latest-by-default", false),
+      NPC_SKIN_VIEW_DISTANCE("npc.skins.view-distance", 100.0),
+      PACKET_UPDATE_DELAY("npc.packets.update-delay", 30),
+      PLACEHOLDER_SKIN_UPDATE_FREQUENCY("npc.skins.placeholder-update-frequency-ticks", 6000),
+      REMOVE_PLAYERS_FROM_PLAYER_LIST("npc.player.remove-from-list", true),
+      SAVE_TASK_DELAY("storage.save-task.delay", 72000),
+      SELECTION_ITEM("npc.selection.item", "stick"),
+      SELECTION_MESSAGE("npc.selection.message", "Selected [[<npc>]] (ID <id>)."),
+      SERVER_OWNS_NPCS("npc.server-ownership", false),
+      STORAGE_FILE("storage.file", "saves.yml"),
+      STORAGE_TYPE("storage.type", "yaml"),
+      SUBPLUGIN_FOLDER("subplugins.folder", "plugins"),
+      TABLIST_REMOVE_PACKET_DELAY("npc.tablist.remove-packet-delay", 1),
+      TALK_CLOSE_MAXIMUM_COOLDOWN("npc.text.max-talk-cooldown", 5),
+      TALK_CLOSE_MINIMUM_COOLDOWN("npc.text.min-talk-cooldown", 10),
+      TALK_ITEM("npc.text.talk-item", "*"),
+      TELEPORT_DELAY("npc.teleport-delay", -1),
+      USE_BOAT_CONTROLS("npc.controllable.use-boat-controls", true),
+      USE_NEW_PATHFINDER("npc.pathfinding.use-new-finder", false),
+      USE_SCOREBOARD_TEAMS("npc.player-scoreboard-teams.enable", true);
+
+      protected String path;
+      protected Object value;
+
+      private Setting(String path, Object value) {
+         this.path = path;
+         this.value = value;
+      }
+
+      public boolean asBoolean() {
+         return (Boolean)this.value;
+      }
+
+      public double asDouble() {
+         return ((Number)this.value).doubleValue();
+      }
+
+      public float asFloat() {
+         return ((Number)this.value).floatValue();
+      }
+
+      public int asInt() {
+         return this.value instanceof String ? Integer.parseInt(this.value.toString()) : ((Number)this.value).intValue();
+      }
+
+      public List<String> asList() {
+         if (!(this.value instanceof List)) {
+            this.value = Lists.newArrayList(new Object[]{this.value});
+         }
+
+         return (List<String>)this.value;
+      }
+
+      public long asLong() {
+         return ((Number)this.value).longValue();
+      }
+
+      public String asString() {
+         return this.value.toString();
+      }
+
+      protected void loadFromKey(DataKey root) {
+         this.value = root.getRaw(this.path);
+      }
+
+      protected void setAtKey(DataKey root) {
+         root.setRaw(this.path, this.value);
+      }
+   }
+}
